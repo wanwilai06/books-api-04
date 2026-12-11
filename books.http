@@ -1,0 +1,72 @@
+@host = http://localhost:3000/v1
+
+### อ่านรายการหน้าแรก หน้าละ 3 รายการ คาดหวัง 200
+GET {{host}}/books?page=1&limit=3
+
+### กรองตามหมวดหมู่ programming คาดหวัง 200
+GET {{host}}/books?category=programming
+
+### ค้นหาหนังสือจากคำสำคัญ คาดหวัง 200
+GET {{host}}/books/search?q=ฐานข้อมูล
+
+### ดูข้อมูลหนังสือตามรหัส คาดหวัง 200
+GET {{host}}/books/1
+
+### สร้างหนังสือเล่มใหม่ คาดหวัง 201
+POST {{host}}/books
+Content-Type: application/json
+
+{
+  "title": "วิศวกรรมซอฟต์แวร์",
+  "author": "สิรินทร์ ใจงาม",
+  "category": "programming",
+  "price": 440,
+  "year": 2567
+}
+
+### แก้ไขบางส่วนของหนังสือรหัส 3 คาดหวัง 200
+PATCH {{host}}/books/3
+Content-Type: application/json
+
+{
+  "price": 350
+}
+
+### ลบหนังสือตามรหัส คาดหวัง 204
+DELETE {{host}}/books/2
+
+### [ผิดรายการที่ 1] ส่ง page ไม่ถูกต้อง คาดหวัง 400
+GET {{host}}/books?page=0
+
+### [ผิดรายการที่ 2] ส่ง limit เกินเพดาน 50 คาดหวัง 400
+GET {{host}}/books?limit=100
+
+### [ผิดรายการที่ 3] ขอข้อมูลรหัสที่ไม่พบในระบบ คาดหวัง 404
+GET {{host}}/books/99
+
+
+
+### ทดลองที่ 1: ส่ง price เป็นข้อความ และส่ง year เป็นค่าติดลบ
+POST {{host}}/books
+Content-Type: application/json
+{
+  "title": "",
+  "author": "ผู้ทดสอบ",
+  "category": "unknown_cat",
+  "price": "แพงมาก",
+  "year": -99
+}
+
+### ทดลองที่ 2: แอบส่งเขตข้อมูล id และ role เข้ามาพร้อมข้อมูลหนังสือ
+POST {{host}}/books
+Content-Type: application/json
+{
+  "id": 1,
+  "title": "หนังสือแทรกแซงรหัส",
+  "author": "ผู้ทดสอบ",
+  "category": "programming",
+  "price": 300,
+  "year": 2567,
+  "isVerified": true
+}
+

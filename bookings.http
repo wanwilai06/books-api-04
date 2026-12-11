@@ -1,0 +1,55 @@
+@host = http://localhost:3000/v1
+
+### ดูรายการจองทั้งหมด คาดหวัง 200
+GET {{host}}/bookings
+
+### กรองทั้ง room และ date พร้อมกัน คาดหวัง 200
+GET {{host}}/bookings?room=R301&date=2026-12-10
+
+### ค้นหาจากชื่อผู้จอง (ไม่สนตัวพิมพ์เล็ก-ใหญ่) คาดหวัง 200
+GET {{host}}/bookings/search?q=somchai
+
+### ดูรายตัวตามรหัส คาดหวัง 200
+GET {{host}}/bookings/1
+
+### สร้างการจองใหม่ คาดหวัง 201
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R402",
+  "bookedBy": "Narin Phromma",
+  "date": "2026-12-15",
+  "startHour": 10,
+  "hours": 2
+}
+
+### แก้ไขข้อมูลบางส่วน คาดหวัง 200
+PATCH {{host}}/bookings/1
+Content-Type: application/json
+
+{
+  "startHour": 11,
+  "hours": 3
+}
+
+### ลบการจองตามรหัส คาดหวัง 204
+DELETE {{host}}/bookings/2
+
+### [ผิด 1] date ไม่ตรงรูปแบบ YYYY-MM-DD คาดหวัง 400
+GET {{host}}/bookings?date=10-12-2026
+
+### [ผิด 2] startHour อยู่นอกช่วง 8 ถึง 18 คาดหวัง 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R301",
+  "bookedBy": "Test User",
+  "date": "2026-12-16",
+  "startHour": 20,
+  "hours": 1
+}
+
+### [ผิด 3] ไม่พบรหัสการจอง คาดหวัง 404
+GET {{host}}/bookings/999
