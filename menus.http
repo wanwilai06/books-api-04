@@ -3,8 +3,8 @@
 ### ดูรายการอาหารทั้งหมด คาดหวัง 200
 GET {{host}}/menus
 
-### กรองทั้ง shop และ maxPrice พร้อมกัน คาดหวัง 200
-GET {{host}}/menus?shop=Pa Lek Kitchen&maxPrice=45
+### กรองทั้ง category และ maxPrice พร้อมกัน คาดหวัง 200
+GET {{host}}/menus?category=rice&maxPrice=45
 
 ### ค้นหาจากชื่ออาหารและชื่อร้าน (ไม่สนตัวพิมพ์เล็ก-ใหญ่) คาดหวัง 200
 GET {{host}}/menus/search?q=noodle
@@ -18,9 +18,10 @@ Content-Type: application/json
 
 {
   "name": "Pad Thai Goong Sod",
+  "sku": "MN-011",
   "shop": "Lung Dam Noodle",
   "category": "noodle",
-  "price": 65,
+  "price": 65.5,
   "spicyLevel": 2
 }
 
@@ -29,7 +30,7 @@ PATCH {{host}}/menus/1
 Content-Type: application/json
 
 {
-  "price": 50,
+  "price": 50.5,
   "spicyLevel": 3
 }
 
@@ -39,7 +40,7 @@ DELETE {{host}}/menus/2
 ### [ผิด 1] ส่ง maxPrice ติดลบ คาดหวัง 400
 GET {{host}}/menus?maxPrice=-10
 
-### [ผิด 2] ส่ง maxPrice ไม่ใช่จำนวนเต็ม คาดหวัง 400
+### [ผิด 2] ส่ง maxPrice ไม่ใช่ตัวเลข คาดหวัง 400
 GET {{host}}/menus?maxPrice=abc
 
 ### [ผิด 3] ส่ง category ไม่อยู่ในรายการที่กำหนด คาดหวัง 400
@@ -48,6 +49,7 @@ Content-Type: application/json
 
 {
   "name": "Som Tum",
+  "sku": "MN-012",
   "shop": "Pa Lek Kitchen",
   "category": "salad",
   "price": 40,
@@ -56,3 +58,29 @@ Content-Type: application/json
 
 ### [ผิด 4] ไม่พบรหัสเมนู คาดหวัง 404
 GET {{host}}/menus/999
+
+### [ผิด 5] สร้างเมนูด้วย sku ซ้ำ คาดหวัง 409
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "Pad Thai Duplicate",
+  "sku": "MN-011",
+  "shop": "Lung Dam Noodle",
+  "category": "noodle",
+  "price": 65.5,
+  "spicyLevel": 2
+}
+
+### [ผิด 6] หมวด drink แต่ spicyLevel ไม่เป็น 0 คาดหวัง 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "Matcha Latte",
+  "sku": "MN-013",
+  "shop": "Cha Yen Bar",
+  "category": "drink",
+  "price": 45,
+  "spicyLevel": 2
+}

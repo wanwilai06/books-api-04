@@ -1,0 +1,84 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+//ออกแบบโครงสร้าง schema.prisma แล้วให้ Prisma Migration สร้าง SQL เพื่ออัปเดตตารางในฐานข้อมูลจริง
+// ทำงานเฉพาะตอนเราสั่งสร้างหรืออัปเดตโครงสร้างตารางในฐานข้อมูล
+
+//บอกให้สร้างโค้ดตัวช่วยใช้งาน (Prisma Client) เก็บไว้ใน generated
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+//บอกชนิดฐานข้อมูล
+datasource db {
+  provider = "mysql"
+}
+
+// enum คือชุดค่าตัวเลือกคงที่ที่กำหนดไว้ล่วงหน้า (ใส่ค่าอื่นนอกเหนือจากนี้ไม่ได้)
+enum EquipmentCategory {
+  camera
+  laptop
+  projector
+  sensor
+  other
+}
+
+enum MenuCategory {
+  drink
+  food
+  dessert
+  other
+}
+// โมดูล คือโครงสร้างตาราง
+model Book {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(150)
+  author    String   @db.VarChar(100)
+  category  String   @db.VarChar(30)
+  price     Decimal  @db.Decimal(10, 2)
+  year      Int
+  isbn      String?  @unique @db.VarChar(17)
+  stock     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@map("books")
+}
+
+model Equipment {
+  id          Int               @id @default(autoincrement())
+  name        String            @db.VarChar(120)
+  assetCode   String            @unique @db.VarChar(20)
+  category    EquipmentCategory
+  pricePerDay Decimal           @db.Decimal(10, 2)
+  stock       Int               @default(0)
+  createdAt   DateTime          @default(now())
+
+  @@map("equipments")
+}
+
+model Menu {
+  id         Int          @id @default(autoincrement())
+  name       String       @db.VarChar(120)
+  sku        String       @unique @db.VarChar(20)
+  shop       String       @db.VarChar(60)
+  category   MenuCategory
+  price      Decimal      @db.Decimal(10, 2)
+  spicyLevel Int          @default(0)
+  createdAt  DateTime     @default(now())
+
+  @@map("menus")
+}
+
+model Booking {
+  id          Int      @id @default(autoincrement())
+  room        String   @db.VarChar(20)
+  bookingCode String   @unique @map("booking_code") @db.VarChar(20)
+  bookedBy    String   @map("booked_by") @db.VarChar(100)
+  startHour   Int      @map("start_hour")
+  hours       Int
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("bookings")
+}

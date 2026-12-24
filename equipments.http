@@ -1,46 +1,67 @@
 @host = http://localhost:3000/v1
 
-### ดูรายการทั้งหมด คาดหวัง 200
-GET {{host}}/equipments
+### ดูรายการอุปกรณ์ทั้งหมด คาดหวัง 200
+GET {{host}}/equipments?page=1&limit=10
 
-### กรองทั้ง type และ status พร้อมกัน คาดหวัง 200
-GET {{host}}/equipments?type=laptop&status=available
+### กรองตามหมวดหมู่ คาดหวัง 200
+GET {{host}}/equipments?category=camera
 
-### ค้นหาจากชื่ออุปกรณ์ (ไม่สนตัวพิมพ์เล็ก-ใหญ่) คาดหวัง 200
-GET {{host}}/equipments/search?q=macbook
+### ค้นหาจากรหัสครุภัณฑ์หรือคำค้น คาดหวัง 200
+GET {{host}}/equipments/search?q=EQ-001
 
 ### ดูรายตัวตามรหัส คาดหวัง 200
-GET {{host}}/equipments/1
+GET {{host}}/equipments/3
 
 ### สร้างอุปกรณ์ใหม่ คาดหวัง 201
 POST {{host}}/equipments
 Content-Type: application/json
 
 {
-  "name": "Oscilloscope Tektronix",
-  "type": "sensor",
-  "status": "available",
-  "pricePerDay": 600,
-  "year": 2567
+  "assetCode": "EQ-901",
+  "name": "Sony FX3",
+  "category": "camera",
+  "pricePerDay": 1200,
+  "stock": 2
 }
 
 ### แก้ไขข้อมูลบางส่วน คาดหวัง 200
-PATCH {{host}}/equipments/1
+PATCH {{host}}/equipments/3
 Content-Type: application/json
 
 {
-  "status": "borrowed",
-  "pricePerDay": 500
+  "stock": 3
 }
 
 ### ลบอุปกรณ์ตามรหัส คาดหวัง 204
-DELETE {{host}}/equipments/2
+DELETE {{host}}/equipments/4
 
-### [ผิด 1] ส่ง type ไม่อยู่ในรายการที่กำหนด คาดหวัง 400
-GET {{host}}/equipments?type=drone
+### [ผิด 1] ส่ง stock ติดลบ คาดหวัง 400
+PATCH {{host}}/equipments/3
+Content-Type: application/json
 
-### [ผิด 2] ส่ง status ไม่อยู่ในรายการที่กำหนด คาดหวัง 400
-GET {{host}}/equipments?status=broken
+{
+  "stock": -1
+}
+
+### [ผิด 2] ส่ง stock ไม่ใช่ตัวเลข คาดหวัง 400
+PATCH {{host}}/equipments/3
+Content-Type: application/json
+
+{
+  "stock": "abc"
+}
 
 ### [ผิด 3] ไม่พบรหัสอุปกรณ์ คาดหวัง 404
 GET {{host}}/equipments/999
+
+### [ผิด 4] สร้างอุปกรณ์ด้วย assetCode ซ้ำ คาดหวัง 409
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "assetCode": "EQ-901",
+  "name": "Sony FX3 Duplicate",
+  "category": "camera",
+  "pricePerDay": 1200,
+  "stock": 1
+}

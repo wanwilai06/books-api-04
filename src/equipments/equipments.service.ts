@@ -1,65 +1,154 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import {Equipment,EquipmentStatus,EquipmentType,equipments,} from './equipments.data.js';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  CreateEquipmentDto,
+  UpdateEquipmentDto,
+} from './schemas/equipment.schema.js';
 
 @Injectable()
 export class EquipmentsService {
-  private items: Equipment[] = [...equipments];// ทำสำเนาข้อมูล สามารถแก้ไขข้อมูลได้
-  private nextId = 11;// กำหนดรหัสถัดไปสำหรับการสร้าง Equipment ใหม่
+  constructor(private readonly prisma: PrismaService) {}
 
-  findAll(
-    type: EquipmentType | undefined,
-    status: EquipmentStatus | undefined,
-    page: number,
-    limit: number,
-  ) {
-    // กรองข้อมูลตาม type และ status
-    const filtered = this.items.filter((item) => {
-      if (type && item.type !== type) return false;
-      if (status && item.status !== status) return false;
-      return true;
-    });
-    // คำนวณ index เริ่มต้นของข้อมูลที่จะแสดงในหน้าปัจจุบัน
-    const start = (page - 1) * limit;
+  private toHttpError(error: unknown): never {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const target = error.meta?.target;
+      const isAssetCode =
+        (Array.isArray(target) && target.includes('assetCode')) ||
+        (typeof target === 'string' && target.includes('assetCode'));
+      const field = isAssetCode ? 'assetCode' : 'unknown';
+
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'ข้อมูลซ้ำกับที่มีอยู่แล้ว',
+        errors: [
+          {
+            field,
+            message: `${field} นี้ถูกใช้ไปแล้ว`,
+          },
+        ],
+      });
+    }
+    throw error;
+  }
+
+  async findAll(category: string | undefined, page: number, limit: number) {
+    const where: Prisma.EquipmentWhereInput = category ? { category } : {};
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.equipment.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.equipment.count({ where }),
+    ]);
+
     return {
-      data: filtered.slice(start, start + limit),
+      data,
       meta: {
         page,
         limit,
-        total: filtered.length,
-        totalPages: Math.ceil(filtered.length / limit),
+        total,
+        totalPages: Math.ceil(total / limit),
       },
     };
   }
-  // การค้นหาข้อมูลตามคำค้น q
-  search(q: string) {
-    const keyword = q.toLowerCase();
-    return this.items.filter((item) =>
-      item.name.toLowerCase().includes(keyword),
-    );
+
+  async search(q: string) {
+    return this.prisma.equipment.findMany({
+      where: {
+        OR: [{ name: { contains: q } }, { assetCode: { contains: q } }],
+      },
+      orderBy: { id: 'asc' },
+    });
   }
-  // การค้นหาข้อมูลตาม id
-  findOne(id: number): Equipment {
-    const found = this.items.find((item) => item.id === id);
+
+  async findOne(id: number) {
+    const found = await this.prisma.equipment.findUnique({ where: { id } });
     if (!found) {
       throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
     }
     return found;
   }
-  // การสร้างข้อมูล
-  create(input: Omit<Equipment, 'id'>): Equipment {
-    const created: Equipment = { id: this.nextId++, ...input };
-    this.items.push(created);
-    return created;
+
+  async create(dto: CreateEquipmentDto) {
+    try {
+      return await this.prisma.equipment.create({
+        data: {
+          name: dto.name,
+          assetCode: dto.assetCode,
+          category: dto.category,
+          pricePerDay: new Prisma.Decimal(dto.pricePerDay.toFixed(2)),
+          stock: dto.stock,
+        },
+      });
+    } catch (error) {
+      this.toHttpError(error);
+    }
   }
-  // การแก้ไขข้อมูลบางส่วน
-  update(id: number, changes: Partial<Omit<Equipment, 'id'>>): Equipment {
-    const target = this.findOne(id);
-    Object.assign(target, changes);
-    return target;
+
+  async update(id: number, dto: UpdateEquipmentDto) {
+    await this.findOne(id);
+    const data: Prisma.EquipmentUpdateInput = {};
+
+    if (dto.name !== undefined) data.name = dto.name;
+    if (dto.assetCode !== undefined) data.assetCode = dto.assetCode;
+    if (dto.category !== undefined) data.category = dto.category;
+    if (dto.stock !== undefined) data.stock = dto.stock;
+    if (dto.pricePerDay !== undefined) {
+      data.pricePerDay = new Prisma.Decimal(dto.pricePerDay.toFixed(2));
+    }
+
+    try {
+      return await this.prisma.equipment.update({
+        where: { id },
+        data,
+      });
+    } catch (error) {
+      this.toHttpError(error);
+    }
   }
-  // การลบข้อมูล
-  remove(id: number): void {
-    const target = this.findOne(id);
-    this.items.splice(this.items.indexOf(target), 1);
+
+  async borrow(id: number) {
+    const current = await this.prisma.equipment.findUnique({ where: { id } });
+    if (!current) {
+      throw new NotFoundException(`ไม่พบอุปกรณ์รหัส ${id}`);
+    }
+
+    const updated = await this.prisma.equipment.updateMany({
+      where: {
+        id,
+        stock: { gt: 0 },
+      },
+      data: {
+        stock: { decrement: 1 },
+      },
+    });
+
+    if (updated.count === 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        message: 'ไม่สามารถยืมอุปกรณ์ได้ เนื่องจากสต็อกเป็น 0',
+        errors: [{ field: 'stock', message: 'อุปกรณ์หมดสต็อก (stock = 0)' }],
+      });
+    }
+
+    return this.prisma.equipment.findUnique({ where: { id } });
+  }
+
+  async remove(id: number): Promise<void> {
+    await this.findOne(id);
+    await this.prisma.equipment.delete({ where: { id } });
   }
 }
